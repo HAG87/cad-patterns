@@ -1,0 +1,67 @@
+using System;
+using System.IO;
+using System.Linq;
+using HatchPatternViewer;
+
+var path = Path.Combine(Path.GetTempPath(), $"pat-check-{Guid.NewGuid():N}.pat");
+try
+{
+    File.WriteAllText(path, """
+        ; AutoCAD hatch patterns
+        *SOLID,solid lines
+        0,0,0,0,1
+        *DASHED,dash test
+        45,1.5,-2.5,2,-2,1,-1 ; inline comment
+        invalid line
+        """);
+
+    var result = PatParser.ParseFile(path);
+    Require(result.Error is null, "A valid PAT file should not return a file-level error.");
+    Require(result.Patterns.Count == 2, "Multiple pattern definitions should be parsed.");
+    Require(result.Patterns[0].Name == "SOLID" && result.Patterns[0].Lines.Count == 1,
+        "The first pattern name and line should be preserved.");
+    Require(result.Patterns[1].Name == "DASHED" && result.Patterns[1].Description == "dash test",
+        "Pattern names and descriptions should be parsed.");
+    Require(result.Patterns[1].Lines[0].DashLengths.SequenceEqual([1d, -1d]),
+        "Positive and negative dash lengths should be preserved.");
+    Require(result.Warnings.Any(warning => warning.Contains("line 6", StringComparison.Ordinal)),
+        "Malformed lines should produce a line-numbered warning.");
+    var diagonalOrigin = result.Patterns[1].Lines[0].GetFamilyOrigin(1);
+    Require(Math.Abs(diagonalOrigin.X - (1.5 + 2 * Math.Sqrt(2))) < 1e-9
+            && Math.Abs(diagonalOrigin.Y - (-2.5)) < 1e-9,
+        "Delta offsets must be rotated into the line's direction/perpendicular frame.");
+    var perpendicularOffset = result.Patterns[1].Lines[0].GetFamilyOrigin(2);
+    var offsetX = perpendicularOffset.X - result.Patterns[1].Lines[0].OriginX;
+    var offsetY = perpendicularOffset.Y - result.Patterns[1].Lines[0].OriginY;
+    var normalX = -Math.Sin(Math.PI / 4);
+    var normalY = Math.Cos(Math.PI / 4);
+    Require(Math.Abs(offsetX * normalX + offsetY * normalY - 2 * -2) < 1e-9,
+        "Delta-y must set exact perpendicular line spacing.");
+
+    File.WriteAllText(path, "*EMPTY,missing lines\nbad line\n\u001a*IGNORED,after EOF\n0,0,0,0,1\n");
+    var empty = PatParser.ParseFile(path);
+    Require(empty.Patterns.Count == 1 && empty.Patterns[0].Lines.Count == 0,
+        "A named definition without valid lines should remain inspectable.");
+    Require(empty.Warnings.Count > 0, "An empty definition should include a warning.");
+    Require(empty.Patterns.All(pattern => pattern.Name != "IGNORED"),
+        "The legacy DOS end-of-file marker should stop parsing.");
+
+    File.WriteAllText(path, "*INVALID,zero dash period\n0,0,0,0,1,0,0\n");
+    var invalid = PatParser.ParseFile(path);
+    Require(invalid.Patterns.Single().Lines.Count == 0 && invalid.Warnings.Count > 0,
+        "A dash sequence with no repeat period should be reported as malformed.");
+
+    Console.WriteLine("PAT parser checks passed.");
+}
+finally
+{
+    File.Delete(path);
+}
+
+static void Require(bool condition, string message)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException(message);
+    }
+}
