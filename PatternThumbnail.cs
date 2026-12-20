@@ -25,6 +25,10 @@ public sealed class PatternThumbnail : FrameworkElement
         DependencyProperty.Register(nameof(BitmapResolution), typeof(int), typeof(PatternThumbnail),
             new FrameworkPropertyMetadata(1, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty CornerRadiusProperty =
+        DependencyProperty.Register(nameof(CornerRadius), typeof(CornerRadius), typeof(PatternThumbnail),
+            new FrameworkPropertyMetadata(new CornerRadius(0), FrameworkPropertyMetadataOptions.AffectsRender));
+
     public HatchPattern? Pattern
     {
         get => (HatchPattern?)GetValue(PatternProperty);
@@ -41,6 +45,12 @@ public sealed class PatternThumbnail : FrameworkElement
     {
         get => (int)GetValue(BitmapResolutionProperty);
         set => SetValue(BitmapResolutionProperty, value);
+    }
+
+    public CornerRadius CornerRadius
+    {
+        get => (CornerRadius)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
     }
 
     public static void Prerender(HatchPattern pattern, double width, double height, int resolution)
@@ -61,8 +71,22 @@ public sealed class PatternThumbnail : FrameworkElement
         base.OnRender(drawingContext);
 
         var bounds = new Rect(RenderSize);
-        drawingContext.DrawRectangle(Brushes.White,
-            new Pen(new SolidColorBrush(Color.FromRgb(218, 225, 233)), 1), bounds);
+        var clip = PreviewClipGeometry.Create(bounds, CornerRadius);
+        var borderPen = new Pen(new SolidColorBrush(Color.FromRgb(218, 225, 233)), 1);
+        drawingContext.DrawGeometry(Brushes.White, borderPen, clip);
+        drawingContext.PushClip(clip);
+        try
+        {
+            RenderThumbnail(drawingContext, bounds);
+        }
+        finally
+        {
+            drawingContext.Pop();
+        }
+    }
+
+    private void RenderThumbnail(DrawingContext drawingContext, Rect bounds)
+    {
         if (Pattern is not { Lines.Count: > 0 } pattern || ActualWidth < 2 || ActualHeight < 2)
         {
             DrawCenteredText(drawingContext,

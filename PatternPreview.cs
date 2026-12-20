@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using Pen = System.Windows.Media.Pen;
 using Point = System.Windows.Point;
+using Size = System.Windows.Size;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 
@@ -28,6 +29,10 @@ public sealed class PatternPreview : FrameworkElement
         DependencyProperty.Register(nameof(FallbackText), typeof(string), typeof(PatternPreview),
             new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty CornerRadiusProperty =
+        DependencyProperty.Register(nameof(CornerRadius), typeof(CornerRadius), typeof(PatternPreview),
+            new FrameworkPropertyMetadata(new CornerRadius(0), FrameworkPropertyMetadataOptions.AffectsRender));
+
     public HatchPattern? Pattern
     {
         get => (HatchPattern?)GetValue(PatternProperty);
@@ -46,6 +51,12 @@ public sealed class PatternPreview : FrameworkElement
         set => SetValue(FallbackTextProperty, value);
     }
 
+    public CornerRadius CornerRadius
+    {
+        get => (CornerRadius)GetValue(CornerRadiusProperty);
+        set => SetValue(CornerRadiusProperty, value);
+    }
+
     public event Action<double>? RenderedScaleChanged;
 
     public static void Prerender(HatchPattern pattern, double width, double height, double scale)
@@ -59,7 +70,22 @@ public sealed class PatternPreview : FrameworkElement
         base.OnRender(drawingContext);
 
         var bounds = new Rect(RenderSize);
-        drawingContext.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(218, 225, 233)), 1), bounds);
+        var clip = PreviewClipGeometry.Create(bounds, CornerRadius);
+        var borderPen = new Pen(new SolidColorBrush(Color.FromRgb(218, 225, 233)), 1);
+        drawingContext.DrawGeometry(Brushes.White, borderPen, clip);
+        drawingContext.PushClip(clip);
+        try
+        {
+            RenderPreview(drawingContext, bounds);
+        }
+        finally
+        {
+            drawingContext.Pop();
+        }
+    }
+
+    private void RenderPreview(DrawingContext drawingContext, Rect bounds)
+    {
         if (Pattern is not { Lines.Count: > 0 } pattern || ActualWidth < 2 || ActualHeight < 2)
         {
             DrawCenteredText(drawingContext, string.IsNullOrWhiteSpace(FallbackText) ? "No preview available" : FallbackText, bounds);
@@ -377,5 +403,75 @@ public sealed class PatternPreview : FrameworkElement
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
         context.DrawText(formatted, new Point(Math.Max(8, (bounds.Width - formatted.Width) / 2),
             Math.Max(8, (bounds.Height - formatted.Height) / 2)));
+    }
+}
+
+internal static class PreviewClipGeometry
+{
+    public static Geometry Create(Rect bounds, CornerRadius cornerRadius)
+    {
+        var geometry = new StreamGeometry();
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            geometry.Freeze();
+            return geometry;
+        }
+
+        var topLeft = ClampRadius(cornerRadius.TopLeft);
+        var topRight = ClampRadius(cornerRadius.TopRight);
+        var bottomRight = ClampRadius(cornerRadius.BottomRight);
+        var bottomLeft = ClampRadius(cornerRadius.BottomLeft);
+        var scale = 1d;
+        ConstrainScale(bounds.Width, topLeft + topRight, ref scale);
+        ConstrainScale(bounds.Width, bottomLeft + bottomRight, ref scale);
+        ConstrainScale(bounds.Height, topLeft + bottomLeft, ref scale);
+        ConstrainScale(bounds.Height, topRight + bottomRight, ref scale);
+
+        topLeft *= scale;
+        topRight *= scale;
+        bottomRight *= scale;
+        bottomLeft *= scale;
+
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(new Point(bounds.Left + topLeft, bounds.Top), true, true);
+            context.LineTo(new Point(bounds.Right - topRight, bounds.Top), true, false);
+            AddCorner(context, topRight, new Point(bounds.Right, bounds.Top + topRight));
+            context.LineTo(new Point(bounds.Right, bounds.Bottom - bottomRight), true, false);
+            AddCorner(context, bottomRight, new Point(bounds.Right - bottomRight, bounds.Bottom));
+            context.LineTo(new Point(bounds.Left + bottomLeft, bounds.Bottom), true, false);
+            AddCorner(context, bottomLeft, new Point(bounds.Left, bounds.Bottom - bottomLeft));
+            context.LineTo(new Point(bounds.Left, bounds.Top + topLeft), true, false);
+            AddCorner(context, topLeft, new Point(bounds.Left + topLeft, bounds.Top));
+        }
+
+        geometry.Freeze();
+        return geometry;
+    }
+
+    private static double ClampRadius(double radius)
+    {
+        return double.IsFinite(radius) ? Math.Max(0, radius) : 0;
+    }
+
+    private static void ConstrainScale(double dimension, double radiusSum, ref double scale)
+    {
+        if (radiusSum > dimension && radiusSum > 0)
+        {
+            scale = Math.Min(scale, dimension / radiusSum);
+        }
+    }
+
+    private static void AddCorner(StreamGeometryContext context, double radius, Point endPoint)
+    {
+        if (radius > 0)
+        {
+            context.ArcTo(endPoint, new Size(radius, radius), 0, false,
+                SweepDirection.Clockwise, true, false);
+        }
+        else
+        {
+            context.LineTo(endPoint, true, false);
+        }
     }
 }
