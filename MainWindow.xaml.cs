@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using Forms = System.Windows.Forms;
 
@@ -12,16 +13,20 @@ namespace HatchPatternViewer;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<PatternEntry> _entries = [];
+    private readonly ICollectionView _entriesView;
     private readonly Dictionary<string, CachedPatFile> _parsedFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly PreviewSettings _previewSettings = new();
     private string? _folderPath;
     private PatternEntry? _selectedEntry;
+    private bool _showOnlyDuplicates;
 
     public MainWindow()
     {
         InitializeComponent();
         DataContext = _previewSettings;
-        PatternCards.ItemsSource = _entries;
+        _entriesView = CollectionViewSource.GetDefaultView(_entries);
+        _entriesView.Filter = item => !_showOnlyDuplicates || item is PatternEntry { IsDuplicate: true };
+        PatternCards.ItemsSource = _entriesView;
         ScaleSlider.ValueChanged += (_, args) => ScaleLabel.Text = $"{args.NewValue:0.#} px/u";
         LargePreview.RenderedScaleChanged += effectiveScale =>
         {
@@ -117,7 +122,19 @@ public partial class MainWindow : Window
             }
         }
 
+        DuplicateFilterButton.IsEnabled = true;
+        _entriesView.Refresh();
         StatusLabel.Text = $"Highlighted {duplicateGroups.Count} duplicate group{(duplicateGroups.Count == 1 ? "" : "s")}.";
+    }
+
+    private void DuplicateFilter_Click(object sender, RoutedEventArgs e)
+    {
+        _showOnlyDuplicates = !_showOnlyDuplicates;
+        DuplicateFilterButton.Content = _showOnlyDuplicates ? "Show all patterns" : "Show duplicates only";
+        _entriesView.Refresh();
+        StatusLabel.Text = _showOnlyDuplicates
+            ? $"Showing {_entries.Count(entry => entry.IsDuplicate)} duplicate pattern cards."
+            : $"Showing all {_entries.Count} pattern cards.";
     }
 
     private void RefreshLibrary()
@@ -470,6 +487,11 @@ public partial class MainWindow : Window
         {
             entry.DuplicateLabel = "";
         }
+
+        _showOnlyDuplicates = false;
+        DuplicateFilterButton.Content = "Show duplicates only";
+        DuplicateFilterButton.IsEnabled = false;
+        _entriesView.Refresh();
     }
 
     private void ShowActionError(string message)

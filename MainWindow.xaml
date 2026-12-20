@@ -192,6 +192,8 @@
                                            Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
                                 <Button Content="Unselect all" Margin="3" Click="UnselectAll_Click"/>
                                 <Button Content="Find duplicates" Margin="3" Click="FindDuplicates_Click"/>
+                                <Button x:Name="DuplicateFilterButton" Content="Show duplicates only"
+                                        Margin="3" Click="DuplicateFilter_Click" IsEnabled="False"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>

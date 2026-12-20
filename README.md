@@ -7,7 +7,7 @@ A small Windows desktop viewer for AutoCAD hatch pattern (`.pat`) files. The lib
 - Choose a folder and browse `.pat` files in it and its subfolders as preview cards. Cards show relative paths so same-named files remain distinguishable.
 - Select files for deletion with the checkbox beside each preview filename. All pattern cards from the same file share one selection; deletion removes that file only once.
 - Use **Unselect all** to clear all selected files.
-- Use **Find duplicates** to compare parsed hatch-line families across loaded `.pat` files. Duplicate cards get a colored border and an in-card label listing matching filenames. Names, descriptions, definition order, and comments are ignored; line direction, family spacing, and equivalent dash-cycle phases are normalized.
+- Use **Find duplicates** to compare parsed hatch-line families across loaded `.pat` files. Duplicate cards get a colored border and an in-card label listing matching filenames; use **Show duplicates only** to filter the library. Names, descriptions, definition order, and comments are ignored; line direction, family spacing, and equivalent dash-cycle phases are normalized.
 - Select a pattern to see its description and a larger, adjustable-scale preview.
 - Rename, move, or delete the selected file. These actions apply to the entire `.pat` file; deleting selected files asks for confirmation.
 - Invalid definitions remain visible with an explanation instead of being silently dropped.
