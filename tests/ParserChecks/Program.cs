@@ -55,6 +55,35 @@ try
     var densePattern = new HatchPattern("DENSE", "", [
         new HatchLine(0, 0, 0, 0, 1000, [0.0001, -0.0001])
     ]);
+    var patternWithDifferentText = new HatchPattern("RENAMED", "another description", [
+        new HatchLine(450, -2, 5, 1, 2, []),
+        new HatchLine(360, 1.25, 2.5, 0.5, 1, [])
+    ]);
+    var basePattern = new HatchPattern("BASE", "", [
+        new HatchLine(0, 0.25, 0.5, 0.5, 1, []),
+        new HatchLine(90, 2, 3, 1, 2, [])
+    ]);
+    Require(PatternDuplicateDetector.AreEquivalent(basePattern, patternWithDifferentText),
+        "Duplicate comparison should ignore names, descriptions, family ordering, angle turns, and continuous-line origin shifts.");
+    Require(!PatternDuplicateDetector.AreEquivalent(basePattern,
+            new HatchPattern("DIFFERENT", "", [
+                new HatchLine(0, 0.25, 0.5, 0.5, 1, []),
+                new HatchLine(90, 2, 3, 1, 2.1, [])
+            ])),
+        "Different hatch-line spacing should not be classified as a duplicate.");
+    Require(PatternDuplicateDetector.FindDuplicateGroups(
+                new[] { basePattern, patternWithDifferentText }, pattern => pattern).Single().Count == 2,
+        "Duplicate scanning should return groups of equivalent pattern definitions.");
+    var dashedPattern = new HatchPattern("DASHED", "", [new HatchLine(0, 0, 0, 0, 1, [1, -1])]);
+    var rotatedDashCycle = new HatchPattern("DASHED-ROTATED", "", [
+        new HatchLine(360, 1, 0, 0, 1, [-1, 1, -1, 1])
+    ]);
+    Require(PatternDuplicateDetector.AreEquivalent(dashedPattern, rotatedDashCycle),
+        "Duplicate comparison should normalize cyclic dash phases and repeated dash cycles.");
+    Require(!PatternDuplicateDetector.AreEquivalent(dashedPattern,
+            new HatchPattern("DIFFERENT-DASH", "", [new HatchLine(0, 0, 0, 0, 1, [1, -2])])),
+        "Different dash lengths should not be classified as duplicates.");
+
     var autoScaled = PatternPreview.CreateDrawing(densePattern, 120, 80, 2);
     Require(autoScaled.Error is null && autoScaled.EffectiveScale > 2
             && autoScaled.Drawing is { IsFrozen: true },

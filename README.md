@@ -7,18 +7,19 @@ A small Windows desktop viewer for AutoCAD hatch pattern (`.pat`) files. The lib
 - Choose a folder and browse its `.pat` files as preview cards.
 - Select files for deletion with the checkbox beside each preview filename. All pattern cards from the same file share one selection; deletion removes that file only once.
 - Use **Unselect all** to clear all selected files.
+- Use **Find duplicates** to compare parsed hatch-line families across loaded `.pat` files. Duplicate cards get a colored border and an in-card label listing matching filenames. Names, descriptions, definition order, and comments are ignored; line direction, family spacing, and equivalent dash-cycle phases are normalized.
 - Select a pattern to see its description and a larger, adjustable-scale preview.
 - Rename, move, or delete the selected file. These actions apply to the entire `.pat` file; deleting selected files asks for confirmation.
 - Invalid definitions remain visible with an explanation instead of being silently dropped.
 
 The preview draws pattern line families using the PAT definition's rotated `delta-x`/`delta-y` frame, plus positive (draw), negative (gap), and zero-length (dot) dash entries. Dense patterns are automatically rendered at a larger effective scale when possible, rather than being thinned into a misleading discontinuous preview. It is a 2D visual preview, not a CAD renderer.
 
-Choose vector or bitmap thumbnails with the toolbar switch. Bitmap thumbnails are prerendered as frozen images on a dedicated STA worker and shared through a bounded cache; choose 1x–4x bitmap resolution in the toolbar. The larger preview uses a separate bounded drawing cache and is generated on demand without blocking the UI. Refreshes reuse parsed patterns for unchanged files and only replace the entries for files whose size or modification time changed, so deleting one file does not invalidate the remaining previews.
+Choose vector or bitmap thumbnails with the switch at the right side of the status bar. Bitmap thumbnails are prerendered as frozen images on a dedicated STA worker and shared through a bounded cache; choose 1x–4x bitmap resolution beside the switch. The larger preview uses a separate bounded drawing cache and is generated on demand without blocking the UI. Refreshes reuse parsed patterns for unchanged files and only replace the entries for files whose size or modification time changed, so deleting one file does not invalidate the remaining previews.
 
 ## Build and run
 
 Requires the .NET 10 SDK and Windows Desktop runtime.
-The application uses WPF's light Fluent theme and is marked Per-Monitor V2 DPI-aware for sharp rendering when Windows display scaling is enabled.
+The application follows the Windows light/dark setting with WPF's Fluent theme and is marked Per-Monitor V2 DPI-aware for sharp rendering when Windows display scaling is enabled.
 
 ```powershell
 dotnet run --project HatchPatternViewer.csproj

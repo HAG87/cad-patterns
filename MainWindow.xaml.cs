@@ -91,6 +91,35 @@ public partial class MainWindow : Window
         StatusLabel.Text = "All file selections cleared.";
     }
 
+    private void FindDuplicates_Click(object sender, RoutedEventArgs e)
+    {
+        ClearDuplicateHighlights();
+        var duplicateGroups = PatternDuplicateDetector.FindDuplicateGroups(
+            _entries, entry => entry.Pattern);
+
+        if (duplicateGroups.Count == 0)
+        {
+            StatusLabel.Text = "No duplicate patterns found.";
+            return;
+        }
+
+        foreach (var group in duplicateGroups)
+        {
+            foreach (var entry in group)
+            {
+                var matchingFiles = group
+                    .Where(other => !ReferenceEquals(other, entry))
+                    .Select(other => other.FileName)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                entry.DuplicateLabel = $"Duplicate in: {string.Join(", ", matchingFiles)}";
+            }
+        }
+
+        StatusLabel.Text = $"Highlighted {duplicateGroups.Count} duplicate group{(duplicateGroups.Count == 1 ? "" : "s")}.";
+    }
+
     private void RefreshLibrary()
     {
         if (string.IsNullOrWhiteSpace(_folderPath))
@@ -98,6 +127,8 @@ public partial class MainWindow : Window
             StatusLabel.Text = "Choose a folder to load .pat files.";
             return;
         }
+
+        ClearDuplicateHighlights();
 
         if (_selectedEntry is not null)
         {
@@ -428,6 +459,14 @@ public partial class MainWindow : Window
         RenameBox.Text = "";
     }
 
+    private void ClearDuplicateHighlights()
+    {
+        foreach (var entry in _entries)
+        {
+            entry.DuplicateLabel = "";
+        }
+    }
+
     private void ShowActionError(string message)
     {
         StatusLabel.Text = message;
@@ -444,6 +483,7 @@ public partial class MainWindow : Window
     private sealed class PatternEntry : INotifyPropertyChanged
     {
         private bool _isCurrentSelected;
+        private string _duplicateLabel = "";
 
         public PatternEntry(
             string filePath,
@@ -486,6 +526,24 @@ public partial class MainWindow : Window
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCurrentSelected)));
             }
         }
+
+        public string DuplicateLabel
+        {
+            get => _duplicateLabel;
+            set
+            {
+                if (_duplicateLabel == value)
+                {
+                    return;
+                }
+
+                _duplicateLabel = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DuplicateLabel)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDuplicate)));
+            }
+        }
+
+        public bool IsDuplicate => _duplicateLabel.Length > 0;
 
         public event PropertyChangedEventHandler? PropertyChanged;
     }

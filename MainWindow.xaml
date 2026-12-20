@@ -63,18 +63,24 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Width="188" Margin="0,0,10,10" Padding="8"
-                                            Background="{DynamicResource LayerFillColorDefaultBrush}" CornerRadius="6"
+                                            CornerRadius="6"
                                             Cursor="Hand" ToolTip="{Binding ToolTip}"
                                             MouseLeftButtonUp="PatternCard_Click">
                                         <Border.Style>
                                             <Style TargetType="{x:Type Border}">
+                                                <Setter Property="Background" Value="{DynamicResource LayerFillColorDefaultBrush}"/>
                                                 <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
                                                 <Setter Property="BorderThickness" Value="1"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCurrentSelected}" Value="True">
                                                         <Setter Property="BorderBrush"
                                                                 Value="{DynamicResource AccentFillColorDefaultBrush}"/>
-                                                        <Setter Property="BorderThickness" Value="1"/>
+                                                        <Setter Property="Background"
+                                                                Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsDuplicate}" Value="True">
+                                                        <Setter Property="BorderBrush"
+                                                                Value="{DynamicResource SystemFillColorCautionBrush}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -123,6 +129,7 @@
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Grid.Row="0" Grid.Column="0"
                                                            Text="{Binding Name}" FontWeight="SemiBold"
@@ -140,6 +147,26 @@
                                                            Text="{Binding Warning}" FontSize="10"
                                                            Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,2,0,0"
                                                            TextTrimming="CharacterEllipsis"/>
+                                                <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="0,3,0,0"
+                                                        Padding="4,2"
+                                                        Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
+                                                        BorderThickness="1" CornerRadius="3"
+                                                        ToolTip="{Binding DuplicateLabel}">
+                                                    <Border.Style>
+                                                        <Style TargetType="{x:Type Border}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDuplicate}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding DuplicateLabel}" FontSize="9"
+                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </Border>
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -164,6 +191,7 @@
                                 <Separator Width="1" Margin="6,0"
                                            Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
                                 <Button Content="Unselect all" Margin="3" Click="UnselectAll_Click"/>
+                                <Button Content="Find duplicates" Margin="3" Click="FindDuplicates_Click"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
