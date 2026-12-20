@@ -72,7 +72,15 @@ try
             && ReferenceEquals(cached.Drawing, reused.Drawing),
         "A repeated preview request should reuse the cached drawing.");
 
-    Console.WriteLine("PAT parser and preview cache checks passed.");
+    var bitmapRendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var bitmapKey = new PatternThumbnailCache.ThumbnailKey(cacheKey, 2);
+    PatternThumbnailCache.Start(bitmapKey, cached.Drawing!, () => bitmapRendered.TrySetResult());
+    await bitmapRendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    Require(PatternThumbnailCache.TryGet(bitmapKey, out var cachedBitmap)
+            && cachedBitmap.Bitmap is { IsFrozen: true, PixelWidth: 240, PixelHeight: 160 },
+        "Thumbnail prerender should produce a frozen bitmap on the worker thread.");
+
+    Console.WriteLine("PAT parser, preview cache, and thumbnail bitmap checks passed.");
 }
 finally
 {

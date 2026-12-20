@@ -13,12 +13,14 @@ public partial class MainWindow : Window
 {
     private readonly ObservableCollection<PatternEntry> _entries = [];
     private readonly Dictionary<string, CachedPatFile> _parsedFiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PreviewSettings _previewSettings = new();
     private string? _folderPath;
     private PatternEntry? _selectedEntry;
 
     public MainWindow()
     {
         InitializeComponent();
+        DataContext = _previewSettings;
         PatternCards.ItemsSource = _entries;
         ScaleSlider.ValueChanged += (_, args) => ScaleLabel.Text = $"{args.NewValue:0.#} px/u";
         LargePreview.RenderedScaleChanged += effectiveScale =>
@@ -138,7 +140,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static CachedPatFile ParsePatFile(string file, long fileLength, DateTime lastWriteUtc)
+    private CachedPatFile ParsePatFile(string file, long fileLength, DateTime lastWriteUtc)
     {
         var result = PatParser.ParseFile(file);
         var fileSelection = new FileSelection();
@@ -163,6 +165,10 @@ public partial class MainWindow : Window
             if (pattern.Lines.Count > 0)
             {
                 PatternPreview.Prerender(pattern, 172, 100, 8);
+                if (_previewSettings.UseBitmapThumbnails)
+                {
+                    PatternThumbnail.Prerender(pattern, 172, 100, _previewSettings.BitmapResolution);
+                }
             }
             entries.Add(new PatternEntry(file, pattern.Name,
                 pattern.Lines.Count == 0 ? null : pattern, error, warning ?? "", fileSelection));

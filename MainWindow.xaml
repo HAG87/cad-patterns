@@ -35,6 +35,15 @@
                     <Button Content="Choose folder…" Click="ChooseFolder_Click" IsDefault="True"/>
                     <Button Content="Refresh" Click="Refresh_Click"/>
                 </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox Content="Bitmap thumbnails" IsChecked="{Binding UseBitmapThumbnails}"
+                              VerticalAlignment="Center" Margin="8,0"/>
+                    <TextBlock Text="Resolution" VerticalAlignment="Center" Margin="8,0,4,0"
+                               IsEnabled="{Binding UseBitmapThumbnails}"/>
+                    <ComboBox Width="72" ItemsSource="{Binding BitmapResolutionOptions}"
+                              SelectedIndex="{Binding BitmapResolutionIndex, Mode=TwoWay}"
+                              IsEnabled="{Binding UseBitmapThumbnails}"/>
+                </StackPanel>
                 <TextBlock x:Name="FolderLabel" VerticalAlignment="Center"
                            Margin="12,0,4,0" Foreground="#536173"
                            Text="Choose a folder containing .pat files"/>
@@ -82,7 +91,33 @@
                                             </Grid.RowDefinitions>
                                             <Grid Grid.Row="0">
                                                 <local:PatternPreview Height="100" Pattern="{Binding Pattern}"
-                                                                      FallbackText="{Binding Error}" Scale="8"/>
+                                                                      FallbackText="{Binding Error}" Scale="8">
+                                                    <local:PatternPreview.Style>
+                                                        <Style TargetType="{x:Type local:PatternPreview}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.UseBitmapThumbnails, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                                             Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </local:PatternPreview.Style>
+                                                </local:PatternPreview>
+                                                <local:PatternThumbnail Height="100" Pattern="{Binding Pattern}"
+                                                                        FallbackText="{Binding Error}"
+                                                                        BitmapResolution="{Binding DataContext.BitmapResolution, RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
+                                                    <local:PatternThumbnail.Style>
+                                                        <Style TargetType="{x:Type local:PatternThumbnail}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding DataContext.UseBitmapThumbnails, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                                             Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </local:PatternThumbnail.Style>
+                                                </local:PatternThumbnail>
                                                 <CheckBox HorizontalAlignment="Left" VerticalAlignment="Top"
                                                           Margin="5" Padding="4,2" Background="White"
                                                           IsChecked="{Binding FileSelection.IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
