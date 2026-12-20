@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HatchPatternViewer"
         Title="PAT Pattern Browser" Height="820" Width="1200"
+        Icon="pack://application:,,,/Assets/HatchPatternViewer.ico"
         WindowStartupLocation="CenterScreen"
         MinHeight="620" MinWidth="960"
         Background="{DynamicResource ApplicationBackgroundBrush}"
