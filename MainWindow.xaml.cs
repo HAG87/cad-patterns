@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +20,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         PatternCards.ItemsSource = _entries;
         ScaleSlider.ValueChanged += (_, args) => ScaleLabel.Text = $"{args.NewValue:0.#} px/u";
+#if DEBUG
+        var samplesDirectory = Path.Combine(AppContext.BaseDirectory, "samples");
+        if (Directory.Exists(samplesDirectory))
+        {
+            _folderPath = samplesDirectory;
+            RefreshLibrary();
+        }
+#endif
     }
 
     private void ChooseFolder_Click(object sender, RoutedEventArgs e)
@@ -39,6 +49,28 @@ public partial class MainWindow : Window
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         RefreshLibrary();
+    }
+
+    private void FileSelection_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.CheckBox)
+        {
+            var selectedCount = _entries
+                .Where(item => item.FileSelection.IsSelected)
+                .Select(item => item.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            StatusLabel.Text = selectedCount == 0
+                ? "No files selected for deletion."
+                : $"Selected {selectedCount} file{(selectedCount == 1 ? "" : "s")} for deletion.";
+        }
+
+        e.Handled = true;
+    }
+
+    private void FileSelection_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
     }
 
     private void RefreshLibrary()
@@ -64,6 +96,7 @@ public partial class MainWindow : Window
             foreach (var file in files)
             {
                 var result = PatParser.ParseFile(file);
+                var fileSelection = new FileSelection();
                 if (result.Patterns.Count == 0)
                 {
                     _entries.Add(new PatternEntry(
@@ -71,7 +104,8 @@ public partial class MainWindow : Window
                         Path.GetFileNameWithoutExtension(file),
                         null,
                         result.Error ?? "No pattern definitions found.",
-                        result.Warnings.FirstOrDefault() ?? ""));
+                        result.Warnings.FirstOrDefault() ?? "",
+                        fileSelection));
                     continue;
                 }
 
@@ -80,8 +114,12 @@ public partial class MainWindow : Window
                     var warning = result.Warnings.FirstOrDefault(item =>
                         item.Contains($"'{pattern.Name}'", StringComparison.Ordinal));
                     var error = pattern.Lines.Count == 0 ? warning ?? "No usable hatch lines." : "";
+                    if (pattern.Lines.Count > 0)
+                    {
+                        PatternPreview.Prerender(pattern, 172, 100, 8);
+                    }
                     _entries.Add(new PatternEntry(file, pattern.Name,
-                        pattern.Lines.Count == 0 ? null : pattern, error, warning ?? ""));
+                        pattern.Lines.Count == 0 ? null : pattern, error, warning ?? "", fileSelection));
                 }
             }
 
@@ -218,29 +256,55 @@ public partial class MainWindow : Window
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (!TryGetSelectedFile(out var source))
+        var filesToDelete = _entries
+            .Where(entry => entry.FileSelection.IsSelected)
+            .Select(entry => entry.FilePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (filesToDelete.Length == 0)
         {
-            return;
+            if (!TryGetSelectedFile(out var selectedFile))
+            {
+                return;
+            }
+
+            filesToDelete = [selectedFile];
         }
 
+        var fileList = string.Join(Environment.NewLine, filesToDelete.Select(Path.GetFileName));
         var answer = System.Windows.MessageBox.Show(this,
-            $"Permanently delete '{Path.GetFileName(source)}' and all pattern definitions in it?",
+            $"Permanently delete {filesToDelete.Length} file{(filesToDelete.Length == 1 ? "" : "s")} and all pattern definitions in them?{Environment.NewLine}{Environment.NewLine}{fileList}",
             "Confirm delete", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes)
         {
             return;
         }
 
-        try
+        var deletedCount = 0;
+        var failures = new List<string>();
+        foreach (var file in filesToDelete)
         {
-            File.Delete(source);
-            RefreshLibrary();
-            StatusLabel.Text = $"Deleted {Path.GetFileName(source)}.";
+            try
+            {
+                File.Delete(file);
+                deletedCount++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                failures.Add($"{Path.GetFileName(file)}: {ex.Message}");
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+
+        RefreshLibrary();
+        if (failures.Count > 0)
         {
-            ShowActionError($"Could not delete the file: {ex.Message}");
+            var result = $"Deleted {deletedCount} of {filesToDelete.Length} files.";
+            ShowActionError($"{result}{Environment.NewLine}{string.Join(Environment.NewLine, failures)}");
+            return;
         }
+
+        StatusLabel.Text = $"Deleted {deletedCount} file{(deletedCount == 1 ? "" : "s")}.";
     }
 
     private bool TryGetSelectedFile(out string filePath)
@@ -289,11 +353,39 @@ public partial class MainWindow : Window
         string Name,
         HatchPattern? Pattern,
         string Error,
-        string Warning)
+        string Warning,
+        FileSelection FileSelection)
     {
         public string FileName => Path.GetFileName(FilePath);
         public string ToolTip => string.IsNullOrWhiteSpace(Pattern?.Description)
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
+    }
+
+    private sealed class FileSelection : INotifyPropertyChanged
+    {
+        private bool _isSelected;
+
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
     }
 }

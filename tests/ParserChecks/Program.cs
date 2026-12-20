@@ -51,7 +51,20 @@ try
     Require(invalid.Patterns.Single().Lines.Count == 0 && invalid.Warnings.Count > 0,
         "A dash sequence with no repeat period should be reported as malformed.");
 
-    Console.WriteLine("PAT parser checks passed.");
+    var cachePattern = new HatchPattern("CACHE", "", [new HatchLine(0, 0, 0, 0, 1, [])]);
+    var cacheKey = PatternPreviewCache.PreviewKey.Create(cachePattern, 120, 80, 8);
+    var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    PatternPreviewCache.Start(cacheKey, () => rendered.TrySetResult());
+    await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    Require(PatternPreviewCache.TryGet(cacheKey, out var cached)
+            && cached.Drawing is { IsFrozen: true },
+        "Background prerender should cache a frozen drawing safe to share with the UI.");
+    PatternPreviewCache.Start(cacheKey);
+    Require(PatternPreviewCache.TryGet(cacheKey, out var reused)
+            && ReferenceEquals(cached.Drawing, reused.Drawing),
+        "A repeated preview request should reuse the cached drawing.");
+
+    Console.WriteLine("PAT parser and preview cache checks passed.");
 }
 finally
 {

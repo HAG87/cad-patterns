@@ -12,6 +12,7 @@ public sealed class PatternPreview : FrameworkElement
     private const int MaxFamiliesPerPattern = 20_000;
     private const int MaxDashCyclesPerLine = 10_000;
     private const int MaxDrawnSegments = 50_000;
+    private PatternPreviewCache.PreviewKey? _pendingKey;
 
     public static readonly DependencyProperty PatternProperty =
         DependencyProperty.Register(nameof(Pattern), typeof(HatchPattern), typeof(PatternPreview),
@@ -43,6 +44,12 @@ public sealed class PatternPreview : FrameworkElement
         set => SetValue(FallbackTextProperty, value);
     }
 
+    public static void Prerender(HatchPattern pattern, double width, double height, double scale)
+    {
+        var key = PatternPreviewCache.PreviewKey.Create(pattern, width, height, scale);
+        PatternPreviewCache.Start(key);
+    }
+
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
@@ -55,19 +62,61 @@ public sealed class PatternPreview : FrameworkElement
             return;
         }
 
-        var scale = Math.Clamp(Scale, 0.1, 200);
-        var halfWidth = ActualWidth / (2 * scale);
-        var halfHeight = ActualHeight / (2 * scale);
+        var key = PatternPreviewCache.PreviewKey.Create(pattern, ActualWidth, ActualHeight,
+            Math.Clamp(Scale, 0.1, 200));
+        if (PatternPreviewCache.TryGet(key, out var cached))
+        {
+            _pendingKey = null;
+            if (cached.Error is not null)
+            {
+                DrawCenteredText(drawingContext, cached.Error, bounds);
+                return;
+            }
+
+            if (cached.Drawing is not null)
+            {
+                drawingContext.DrawDrawing(cached.Drawing);
+                return;
+            }
+        }
+
+        RequestPreview(key);
+        DrawCenteredText(drawingContext, "Preparing preview…", bounds);
+    }
+
+    private void RequestPreview(PatternPreviewCache.PreviewKey key)
+    {
+        if (_pendingKey == key)
+        {
+            return;
+        }
+
+        _pendingKey = key;
+        PatternPreviewCache.Start(key, () => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_pendingKey == key)
+            {
+                _pendingKey = null;
+                InvalidateVisual();
+            }
+        })));
+    }
+
+    internal static PatternPreviewResult CreateDrawing(HatchPattern pattern, int width, int height, double scale)
+    {
+        var halfWidth = width / (2 * scale);
+        var halfHeight = height / (2 * scale);
         var pen = new Pen(new SolidColorBrush(Color.FromRgb(45, 54, 66)), 1);
         pen.Freeze();
         var group = new DrawingGroup();
+        var drawnSegments = 0;
         var canRender = true;
         using (var groupContext = group.Open())
         {
-            var drawnSegments = 0;
             foreach (var hatchLine in pattern.Lines)
             {
-                if (!DrawLineFamily(groupContext, hatchLine, pen, scale, halfWidth, halfHeight, ref drawnSegments))
+                if (!DrawLineFamily(groupContext, hatchLine, pen, scale, width, height,
+                        halfWidth, halfHeight, ref drawnSegments))
                 {
                     canRender = false;
                     break;
@@ -75,21 +124,23 @@ public sealed class PatternPreview : FrameworkElement
             }
         }
 
-        if (canRender)
+        if (!canRender)
         {
-            drawingContext.DrawDrawing(group);
+            return new PatternPreviewResult(null,
+                "Pattern too dense at this scale; increase the scale to preview it.", drawnSegments);
         }
-        else
-        {
-            DrawCenteredText(drawingContext, "Pattern too dense at this scale; increase the scale to preview it.", bounds);
-        }
+
+        group.Freeze();
+        return new PatternPreviewResult(group, null, drawnSegments);
     }
 
-    private bool DrawLineFamily(
+    private static bool DrawLineFamily(
         DrawingContext context,
         HatchLine hatchLine,
         Pen pen,
         double scale,
+        double width,
+        double height,
         double halfWidth,
         double halfHeight,
         ref int drawnSegments)
@@ -136,7 +187,7 @@ public sealed class PatternPreview : FrameworkElement
 
             var familyOrigin = hatchLine.GetFamilyOrigin(index);
             var dashStart = familyOrigin.X * ux + familyOrigin.Y * uy;
-            if (!DrawDashes(context, pen, scale, baseX, baseY, ux, uy, start, end,
+            if (!DrawDashes(context, pen, scale, width, height, baseX, baseY, ux, uy, start, end,
                     dashStart, hatchLine.DashLengths, ref drawnSegments))
             {
                 return false;
@@ -146,10 +197,12 @@ public sealed class PatternPreview : FrameworkElement
         return true;
     }
 
-    private bool DrawDashes(
+    private static bool DrawDashes(
         DrawingContext context,
         Pen pen,
         double scale,
+        double width,
+        double height,
         double baseX,
         double baseY,
         double ux,
@@ -162,13 +215,13 @@ public sealed class PatternPreview : FrameworkElement
     {
         if (dashes.Count == 0)
         {
-            return DrawSegment(context, pen, scale, baseX, baseY, ux, uy, start, end, ref drawnSegments);
+            return DrawSegment(context, pen, scale, width, height, baseX, baseY, ux, uy, start, end, ref drawnSegments);
         }
 
         var period = dashes.Sum(Math.Abs);
         if (period <= 0 || !double.IsFinite(period))
         {
-            return DrawSegment(context, pen, scale, baseX, baseY, ux, uy, start, end, ref drawnSegments);
+            return DrawSegment(context, pen, scale, width, height, baseX, baseY, ux, uy, start, end, ref drawnSegments);
         }
 
         var firstCycle = Math.Floor((start - dashStart) / period) - 1;
@@ -191,7 +244,7 @@ public sealed class PatternPreview : FrameworkElement
                     var segmentEnd = Math.Min(end, position + length);
                     if (segmentEnd > segmentStart)
                     {
-                        if (!DrawSegment(context, pen, scale, baseX, baseY, ux, uy,
+                        if (!DrawSegment(context, pen, scale, width, height, baseX, baseY, ux, uy,
                                 segmentStart, segmentEnd, ref drawnSegments))
                         {
                             return false;
@@ -204,7 +257,7 @@ public sealed class PatternPreview : FrameworkElement
                     {
                         return false;
                     }
-                    var point = ToScreen(baseX + ux * position, baseY + uy * position, scale);
+                    var point = ToScreen(baseX + ux * position, baseY + uy * position, scale, width, height);
                     context.DrawEllipse(pen.Brush, null, point, 1.1, 1.1);
                 }
 
@@ -215,10 +268,12 @@ public sealed class PatternPreview : FrameworkElement
         return true;
     }
 
-    private bool DrawSegment(
+    private static bool DrawSegment(
         DrawingContext context,
         Pen pen,
         double scale,
+        double width,
+        double height,
         double baseX,
         double baseY,
         double ux,
@@ -232,13 +287,13 @@ public sealed class PatternPreview : FrameworkElement
             return false;
         }
 
-        var first = ToScreen(baseX + ux * start, baseY + uy * start, scale);
-        var last = ToScreen(baseX + ux * end, baseY + uy * end, scale);
+        var first = ToScreen(baseX + ux * start, baseY + uy * start, scale, width, height);
+        var last = ToScreen(baseX + ux * end, baseY + uy * end, scale, width, height);
         context.DrawLine(pen, first, last);
         return true;
     }
 
-    private bool ClipLine(
+    private static bool ClipLine(
         double x,
         double y,
         double ux,
@@ -269,9 +324,9 @@ public sealed class PatternPreview : FrameworkElement
         return end >= start;
     }
 
-    private Point ToScreen(double x, double y, double scale)
+    private static Point ToScreen(double x, double y, double scale, double width, double height)
     {
-        return new Point(ActualWidth / 2 + x * scale, ActualHeight / 2 - y * scale);
+        return new Point(width / 2 + x * scale, height / 2 - y * scale);
     }
 
     private void DrawCenteredText(DrawingContext context, string text, Rect bounds)

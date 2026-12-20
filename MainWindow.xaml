@@ -75,18 +75,32 @@
                                             BorderThickness="1" CornerRadius="6"
                                             Cursor="Hand" ToolTip="{Binding ToolTip}"
                                             MouseLeftButtonUp="PatternCard_Click">
-                                        <StackPanel>
-                                            <local:PatternPreview Height="100" Pattern="{Binding Pattern}"
-                                                                  FallbackText="{Binding Error}" Scale="8"/>
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                       Margin="2,7,2,1" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding FileName}" FontSize="11"
-                                                       Foreground="#697789" Margin="2,0"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Warning}" FontSize="10"
-                                                       Foreground="#A65A00" Margin="2,3,2,0"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <Grid Grid.Row="0">
+                                                <local:PatternPreview Height="100" Pattern="{Binding Pattern}"
+                                                                      FallbackText="{Binding Error}" Scale="8"/>
+                                                <CheckBox HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                          Margin="5" Padding="4,2" Background="White"
+                                                          IsChecked="{Binding FileSelection.IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Select this .pat file for deletion"
+                                                          MouseLeftButtonUp="FileSelection_MouseLeftButtonUp"
+                                                          Click="FileSelection_Click"/>
+                                            </Grid>
+                                            <StackPanel Grid.Row="1">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                           Margin="2,7,2,1" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding FileName}" FontSize="11"
+                                                           Foreground="#697789" Margin="2,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Warning}" FontSize="10"
+                                                           Foreground="#A65A00" Margin="2,3,2,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -103,7 +117,7 @@
                                 <Button Content="Rename file" Click="Rename_Click"/>
                                 <Button Content="Move file…" Click="Move_Click"/>
                                 <Button Content="Copy file…" Click="Copy_Click"/>
-                                <Button Content="Delete file" Click="Delete_Click" Foreground="#A32727"/>
+                                <Button Content="Delete file(s)" Click="Delete_Click" Foreground="#A32727"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
