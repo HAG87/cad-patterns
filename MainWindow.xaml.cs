@@ -81,6 +81,16 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void UnselectAll_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var selection in _entries.Select(entry => entry.FileSelection).Distinct())
+        {
+            selection.IsSelected = false;
+        }
+
+        StatusLabel.Text = "All file selections cleared.";
+    }
+
     private void RefreshLibrary()
     {
         if (string.IsNullOrWhiteSpace(_folderPath))
@@ -89,7 +99,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        _selectedEntry = null;
+        if (_selectedEntry is not null)
+        {
+            _selectedEntry.IsCurrentSelected = false;
+            _selectedEntry = null;
+        }
+
         ClearSelection();
         FolderLabel.Text = _folderPath;
 
@@ -143,8 +158,8 @@ public partial class MainWindow : Window
     private CachedPatFile ParsePatFile(string file, long fileLength, DateTime lastWriteUtc)
     {
         var result = PatParser.ParseFile(file);
-        var fileSelection = new FileSelection();
         var entries = new List<PatternEntry>();
+        var fileSelection = new FileSelection();
         if (result.Patterns.Count == 0)
         {
             entries.Add(new PatternEntry(
@@ -229,7 +244,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_selectedEntry is not null)
+        {
+            _selectedEntry.IsCurrentSelected = false;
+        }
+
         _selectedEntry = entry;
+        entry.IsCurrentSelected = true;
         LargePreview.Pattern = entry.Pattern;
         LargePreview.FallbackText = entry.Error;
         SelectedName.Text = entry.Name;
@@ -285,15 +306,10 @@ public partial class MainWindow : Window
 
     private void Move_Click(object sender, RoutedEventArgs e)
     {
-        TransferSelectedFile(move: true);
+        MoveSelectedFile();
     }
 
-    private void Copy_Click(object sender, RoutedEventArgs e)
-    {
-        TransferSelectedFile(move: false);
-    }
-
-    private void TransferSelectedFile(bool move)
+    private void MoveSelectedFile()
     {
         if (!TryGetSelectedFile(out var source))
         {
@@ -302,7 +318,7 @@ public partial class MainWindow : Window
 
         using var dialog = new Forms.FolderBrowserDialog
         {
-            Description = move ? "Choose where to move the .pat file" : "Choose where to copy the .pat file",
+            Description = "Choose where to move the .pat file",
             UseDescriptionForTitle = true,
             SelectedPath = _folderPath ?? Path.GetDirectoryName(source)!
         };
@@ -315,27 +331,19 @@ public partial class MainWindow : Window
         var destination = Path.Combine(dialog.SelectedPath, Path.GetFileName(source));
         if (PathEquals(source, destination))
         {
-            StatusLabel.Text = move ? "The file is already in that folder." : "Choose a different folder to copy this file.";
+            StatusLabel.Text = "The file is already in that folder.";
             return;
         }
 
         try
         {
-            if (move)
-            {
-                File.Move(source, destination);
-            }
-            else
-            {
-                File.Copy(source, destination, overwrite: false);
-            }
-
+            File.Move(source, destination);
             RefreshLibrary();
-            StatusLabel.Text = $"{(move ? "Moved" : "Copied")} {Path.GetFileName(source)}.";
+            StatusLabel.Text = $"Moved {Path.GetFileName(source)}.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            ShowActionError($"Could not {(move ? "move" : "copy")} the file: {ex.Message}");
+            ShowActionError($"Could not move the file: {ex.Message}");
         }
     }
 
@@ -433,18 +441,53 @@ public partial class MainWindow : Window
             StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed record PatternEntry(
-        string FilePath,
-        string Name,
-        HatchPattern? Pattern,
-        string Error,
-        string Warning,
-        FileSelection FileSelection)
+    private sealed class PatternEntry : INotifyPropertyChanged
     {
+        private bool _isCurrentSelected;
+
+        public PatternEntry(
+            string filePath,
+            string name,
+            HatchPattern? pattern,
+            string error,
+            string warning,
+            FileSelection fileSelection)
+        {
+            FilePath = filePath;
+            Name = name;
+            Pattern = pattern;
+            Error = error;
+            Warning = warning;
+            FileSelection = fileSelection;
+        }
+
+        public string FilePath { get; }
+        public string Name { get; }
+        public HatchPattern? Pattern { get; }
+        public string Error { get; }
+        public string Warning { get; }
+        public FileSelection FileSelection { get; }
         public string FileName => Path.GetFileName(FilePath);
         public string ToolTip => string.IsNullOrWhiteSpace(Pattern?.Description)
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
+
+        public bool IsCurrentSelected
+        {
+            get => _isCurrentSelected;
+            set
+            {
+                if (_isCurrentSelected == value)
+                {
+                    return;
+                }
+
+                _isCurrentSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCurrentSelected)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 
     private sealed record CachedPatFile(long Length, DateTime LastWriteUtc, IReadOnlyList<PatternEntry> Entries);

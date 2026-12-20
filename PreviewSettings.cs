@@ -7,7 +7,7 @@ public sealed class PreviewSettings : INotifyPropertyChanged
 {
     private static readonly int[] ResolutionScales = [1, 2, 3, 4];
     private bool _useBitmapThumbnails = true;
-    private int _bitmapResolutionIndex;
+    private int _bitmapResolutionIndex = 1;
 
     public IReadOnlyList<string> BitmapResolutionOptions { get; } = ["1x", "2x", "3x", "4x"];
 
