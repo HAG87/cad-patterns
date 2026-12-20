@@ -45,6 +45,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock Text="Pattern library" FontSize="18" FontWeight="SemiBold" 
@@ -174,7 +175,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <Border Grid.Row="2" Margin="0,12,0,0" Padding="8"
+                    <Border Grid.Row="2" Margin="0,12,0,0" Padding="6"
                             Background="{DynamicResource LayerFillColorDefaultBrush}"
                             BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1"
                             CornerRadius="5">
@@ -191,6 +192,16 @@
                                 <Separator Width="1" Margin="6,0"
                                            Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
                                 <Button Content="Unselect all" Margin="3" Click="UnselectAll_Click"/>
+                                
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="3" Margin="0,3,0,0" Padding="6"
+                            Background="{DynamicResource LayerFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="5">
+                        <StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
                                 <Button Content="Find duplicates" Margin="3" Click="FindDuplicates_Click"/>
                                 <Button x:Name="DuplicateFilterButton" Content="Show duplicates only"
                                         Margin="3" Click="DuplicateFilter_Click" IsEnabled="False"/>
@@ -246,8 +257,52 @@
             <TextBlock x:Name="StatusLabel" Grid.Column="0" VerticalAlignment="Center"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Ready" TextTrimming="CharacterEllipsis"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <CheckBox Content="Bitmap thumbnails" IsChecked="{Binding UseBitmapThumbnails}"
-                          VerticalAlignment="Center" Margin="8,0"/>
+                <ToggleButton Content="Bitmap thumbnails"
+                              IsChecked="{Binding UseBitmapThumbnails, Mode=TwoWay}"
+                              FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+                              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                              VerticalAlignment="Center" Margin="8,0">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="{x:Type ToggleButton}">
+                            <Grid MinHeight="32" SnapsToDevicePixels="True">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="SwitchTrack" Width="34" Height="18"
+                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="9"
+                                        VerticalAlignment="Center">
+                                    <Ellipse x:Name="SwitchThumb" Width="12" Height="12" Margin="2"
+                                             Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                             HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                </Border>
+                                <ContentPresenter x:Name="ContentPresenter" Grid.Column="1"
+                                                  Margin="8,0,0,0" VerticalAlignment="Center"
+                                                  RecognizesAccessKey="True"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="SwitchTrack" Property="Background"
+                                            Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                    <Setter TargetName="SwitchTrack" Property="BorderBrush"
+                                            Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                    <Setter TargetName="SwitchThumb" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter TargetName="SwitchThumb" Property="Fill"
+                                            Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="SwitchTrack" Property="Opacity" Value="0.5"/>
+                                    <Setter TargetName="ContentPresenter" Property="Opacity" Value="0.5"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
                 <TextBlock Text="Resolution" VerticalAlignment="Center" Margin="8,0,4,0"
                            IsEnabled="{Binding UseBitmapThumbnails}"/>
                 <ComboBox Width="72" ItemsSource="{Binding BitmapResolutionOptions}"
