@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace HatchPatternViewer;
 
-internal sealed record PatternPreviewResult(DrawingGroup? Drawing, string? Error, int Weight);
+internal sealed record PatternPreviewResult(DrawingGroup? Drawing, string? Error, int Weight, double EffectiveScale);
 
 internal static class PatternPreviewCache
 {
@@ -96,7 +96,7 @@ internal static class PatternPreviewCache
         }
         catch (Exception ex)
         {
-            result = new PatternPreviewResult(null, ex.GetBaseException().Message, 0);
+            result = new PatternPreviewResult(null, ex.GetBaseException().Message, 0, key.Scale);
         }
 
         Action[] listeners;
@@ -105,6 +105,11 @@ internal static class PatternPreviewCache
             Pending.Remove(key);
             listeners = Completions.Remove(key, out var registered) ? registered.ToArray() : [];
             AddCacheEntry(key, result);
+            var effectiveKey = PreviewKey.Create(key.Pattern, key.Width, key.Height, result.EffectiveScale);
+            if (effectiveKey != key)
+            {
+                AddCacheEntry(effectiveKey, result);
+            }
         }
 
         foreach (var listener in listeners)
@@ -118,6 +123,12 @@ internal static class PatternPreviewCache
         if (result.Weight > MaxCachedWeight)
         {
             return;
+        }
+
+        if (Cache.Remove(key, out var existing))
+        {
+            Recency.Remove(existing);
+            _cachedWeight -= existing.Value.Result.Weight;
         }
 
         var node = new LinkedListNode<CacheEntry>(new CacheEntry(key, result));

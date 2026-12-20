@@ -150,7 +150,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="Scale" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="2" Maximum="48"
+                        <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="2" Maximum="200"
                                 Value="12" TickFrequency="2" IsSnapToTickEnabled="False"/>
                         <TextBlock x:Name="ScaleLabel" Grid.Column="2" VerticalAlignment="Center"
                                    Margin="10,0,0,0" MinWidth="46" Text="12 px/u"/>

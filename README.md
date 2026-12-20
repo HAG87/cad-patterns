@@ -10,9 +10,9 @@ A small Windows desktop viewer for AutoCAD hatch pattern (`.pat`) files. The lib
 - Rename, copy, move, or delete the selected file. These actions apply to the entire `.pat` file; deleting selected files asks for confirmation.
 - Invalid definitions remain visible with an explanation instead of being silently dropped.
 
-The preview draws pattern line families using the PAT definition's rotated `delta-x`/`delta-y` frame, plus positive (draw), negative (gap), and zero-length (dot) dash entries. Overly dense patterns show a notice rather than being thinned into a misleading discontinuous preview. It is a 2D visual preview, not a CAD renderer.
+The preview draws pattern line families using the PAT definition's rotated `delta-x`/`delta-y` frame, plus positive (draw), negative (gap), and zero-length (dot) dash entries. Dense patterns are automatically rendered at a larger effective scale when possible, rather than being thinned into a misleading discontinuous preview. It is a 2D visual preview, not a CAD renderer.
 
-Thumbnail previews are prerendered in the background. Generated drawings are shared through a bounded cache keyed by pattern, preview size, and scale; the larger preview is generated on demand without blocking the UI.
+Thumbnail previews are prerendered in the background. Generated drawings are shared through a bounded cache keyed by pattern, preview size, and scale; the larger preview is generated on demand without blocking the UI. Refreshes reuse parsed patterns for unchanged files and only replace the entries for files whose size or modification time changed, so deleting one file does not invalidate the remaining previews.
 
 ## Build and run
 

@@ -52,6 +52,14 @@ try
         "A dash sequence with no repeat period should be reported as malformed.");
 
     var cachePattern = new HatchPattern("CACHE", "", [new HatchLine(0, 0, 0, 0, 1, [])]);
+    var densePattern = new HatchPattern("DENSE", "", [
+        new HatchLine(0, 0, 0, 0, 1000, [0.0001, -0.0001])
+    ]);
+    var autoScaled = PatternPreview.CreateDrawing(densePattern, 120, 80, 2);
+    Require(autoScaled.Error is null && autoScaled.EffectiveScale > 2
+            && autoScaled.Drawing is { IsFrozen: true },
+        "A dense preview should automatically increase scale until it can render.");
+
     var cacheKey = PatternPreviewCache.PreviewKey.Create(cachePattern, 120, 80, 8);
     var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     PatternPreviewCache.Start(cacheKey, () => rendered.TrySetResult());

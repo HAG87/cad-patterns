@@ -12,6 +12,7 @@ namespace HatchPatternViewer;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<PatternEntry> _entries = [];
+    private readonly Dictionary<string, CachedPatFile> _parsedFiles = new(StringComparer.OrdinalIgnoreCase);
     private string? _folderPath;
     private PatternEntry? _selectedEntry;
 
@@ -20,6 +21,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         PatternCards.ItemsSource = _entries;
         ScaleSlider.ValueChanged += (_, args) => ScaleLabel.Text = $"{args.NewValue:0.#} px/u";
+        LargePreview.RenderedScaleChanged += effectiveScale =>
+        {
+            ScaleSlider.Value = effectiveScale;
+            ScaleLabel.Text = $"{effectiveScale:0.#} px/u";
+        };
 #if DEBUG
         var samplesDirectory = Path.Combine(AppContext.BaseDirectory, "samples");
         if (Directory.Exists(samplesDirectory))
@@ -81,7 +87,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        _entries.Clear();
         _selectedEntry = null;
         ClearSelection();
         FolderLabel.Text = _folderPath;
@@ -93,34 +98,30 @@ public partial class MainWindow : Window
                 .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
+            var refreshedFiles = new Dictionary<string, CachedPatFile>(StringComparer.OrdinalIgnoreCase);
+            var refreshedEntries = new List<PatternEntry>();
             foreach (var file in files)
             {
-                var result = PatParser.ParseFile(file);
-                var fileSelection = new FileSelection();
-                if (result.Patterns.Count == 0)
+                var fileInfo = new FileInfo(file);
+                var fileLength = fileInfo.Length;
+                var lastWriteUtc = fileInfo.LastWriteTimeUtc;
+
+                if (!_parsedFiles.TryGetValue(file, out var cachedFile)
+                    || cachedFile.Length != fileLength
+                    || cachedFile.LastWriteUtc != lastWriteUtc)
                 {
-                    _entries.Add(new PatternEntry(
-                        file,
-                        Path.GetFileNameWithoutExtension(file),
-                        null,
-                        result.Error ?? "No pattern definitions found.",
-                        result.Warnings.FirstOrDefault() ?? "",
-                        fileSelection));
-                    continue;
+                    cachedFile = ParsePatFile(file, fileLength, lastWriteUtc);
                 }
 
-                foreach (var pattern in result.Patterns)
-                {
-                    var warning = result.Warnings.FirstOrDefault(item =>
-                        item.Contains($"'{pattern.Name}'", StringComparison.Ordinal));
-                    var error = pattern.Lines.Count == 0 ? warning ?? "No usable hatch lines." : "";
-                    if (pattern.Lines.Count > 0)
-                    {
-                        PatternPreview.Prerender(pattern, 172, 100, 8);
-                    }
-                    _entries.Add(new PatternEntry(file, pattern.Name,
-                        pattern.Lines.Count == 0 ? null : pattern, error, warning ?? "", fileSelection));
-                }
+                refreshedFiles.Add(file, cachedFile);
+                refreshedEntries.AddRange(cachedFile.Entries);
+            }
+
+            SynchronizeEntries(refreshedEntries);
+            _parsedFiles.Clear();
+            foreach (var (path, cachedFile) in refreshedFiles)
+            {
+                _parsedFiles.Add(path, cachedFile);
             }
 
             CountLabel.Text = $"{_entries.Count} pattern{(_entries.Count == 1 ? "" : "s")} · {files.Length} file{(files.Length == 1 ? "" : "s")}";
@@ -134,6 +135,84 @@ public partial class MainWindow : Window
             StatusLabel.Text = $"Could not read the selected folder: {ex.Message}";
             System.Windows.MessageBox.Show(this, ex.Message, "Folder read failed",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static CachedPatFile ParsePatFile(string file, long fileLength, DateTime lastWriteUtc)
+    {
+        var result = PatParser.ParseFile(file);
+        var fileSelection = new FileSelection();
+        var entries = new List<PatternEntry>();
+        if (result.Patterns.Count == 0)
+        {
+            entries.Add(new PatternEntry(
+                file,
+                Path.GetFileNameWithoutExtension(file),
+                null,
+                result.Error ?? "No pattern definitions found.",
+                result.Warnings.FirstOrDefault() ?? "",
+                fileSelection));
+            return new CachedPatFile(fileLength, lastWriteUtc, entries);
+        }
+
+        foreach (var pattern in result.Patterns)
+        {
+            var warning = result.Warnings.FirstOrDefault(item =>
+                item.Contains($"'{pattern.Name}'", StringComparison.Ordinal));
+            var error = pattern.Lines.Count == 0 ? warning ?? "No usable hatch lines." : "";
+            if (pattern.Lines.Count > 0)
+            {
+                PatternPreview.Prerender(pattern, 172, 100, 8);
+            }
+            entries.Add(new PatternEntry(file, pattern.Name,
+                pattern.Lines.Count == 0 ? null : pattern, error, warning ?? "", fileSelection));
+        }
+
+        return new CachedPatFile(fileLength, lastWriteUtc, entries);
+    }
+
+    private void SynchronizeEntries(IReadOnlyList<PatternEntry> refreshedEntries)
+    {
+        var retainedEntries = new HashSet<PatternEntry>(refreshedEntries, ReferenceEqualityComparer.Instance);
+        for (var index = _entries.Count - 1; index >= 0; index--)
+        {
+            if (!retainedEntries.Contains(_entries[index]))
+            {
+                _entries.RemoveAt(index);
+            }
+        }
+
+        for (var targetIndex = 0; targetIndex < refreshedEntries.Count; targetIndex++)
+        {
+            var targetEntry = refreshedEntries[targetIndex];
+            if (targetIndex < _entries.Count && ReferenceEquals(_entries[targetIndex], targetEntry))
+            {
+                continue;
+            }
+
+            var existingIndex = -1;
+            for (var index = targetIndex + 1; index < _entries.Count; index++)
+            {
+                if (ReferenceEquals(_entries[index], targetEntry))
+                {
+                    existingIndex = index;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0)
+            {
+                _entries.Move(existingIndex, targetIndex);
+            }
+            else
+            {
+                _entries.Insert(targetIndex, targetEntry);
+            }
+        }
+
+        while (_entries.Count > refreshedEntries.Count)
+        {
+            _entries.RemoveAt(_entries.Count - 1);
         }
     }
 
@@ -361,6 +440,8 @@ public partial class MainWindow : Window
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
     }
+
+    private sealed record CachedPatFile(long Length, DateTime LastWriteUtc, IReadOnlyList<PatternEntry> Entries);
 
     private sealed class FileSelection : INotifyPropertyChanged
     {

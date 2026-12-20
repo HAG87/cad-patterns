@@ -12,7 +12,9 @@ public sealed class PatternPreview : FrameworkElement
     private const int MaxFamiliesPerPattern = 20_000;
     private const int MaxDashCyclesPerLine = 10_000;
     private const int MaxDrawnSegments = 50_000;
+    private const double MaxPreviewScale = 200;
     private PatternPreviewCache.PreviewKey? _pendingKey;
+    private double _effectiveScale = double.NaN;
 
     public static readonly DependencyProperty PatternProperty =
         DependencyProperty.Register(nameof(Pattern), typeof(HatchPattern), typeof(PatternPreview),
@@ -43,6 +45,8 @@ public sealed class PatternPreview : FrameworkElement
         get => (string)GetValue(FallbackTextProperty);
         set => SetValue(FallbackTextProperty, value);
     }
+
+    public event Action<double>? RenderedScaleChanged;
 
     public static void Prerender(HatchPattern pattern, double width, double height, double scale)
     {
@@ -75,6 +79,7 @@ public sealed class PatternPreview : FrameworkElement
 
             if (cached.Drawing is not null)
             {
+                SetEffectiveScale(cached.EffectiveScale);
                 drawingContext.DrawDrawing(cached.Drawing);
                 return;
             }
@@ -104,6 +109,21 @@ public sealed class PatternPreview : FrameworkElement
 
     internal static PatternPreviewResult CreateDrawing(HatchPattern pattern, int width, int height, double scale)
     {
+        var effectiveScale = Math.Clamp(scale, 0.1, MaxPreviewScale);
+        while (true)
+        {
+            var result = CreateDrawingAtScale(pattern, width, height, effectiveScale);
+            if (result.Error is null || effectiveScale >= MaxPreviewScale)
+            {
+                return result;
+            }
+
+            effectiveScale = Math.Min(MaxPreviewScale, effectiveScale * 2);
+        }
+    }
+
+    private static PatternPreviewResult CreateDrawingAtScale(HatchPattern pattern, int width, int height, double scale)
+    {
         var halfWidth = width / (2 * scale);
         var halfHeight = height / (2 * scale);
         var pen = new Pen(new SolidColorBrush(Color.FromRgb(45, 54, 66)), 1);
@@ -127,11 +147,23 @@ public sealed class PatternPreview : FrameworkElement
         if (!canRender)
         {
             return new PatternPreviewResult(null,
-                "Pattern too dense at this scale; increase the scale to preview it.", drawnSegments);
+                $"Pattern remains too dense at the maximum preview scale ({MaxPreviewScale:0} px/u).",
+                drawnSegments, scale);
         }
 
         group.Freeze();
-        return new PatternPreviewResult(group, null, drawnSegments);
+        return new PatternPreviewResult(group, null, drawnSegments, scale);
+    }
+
+    private void SetEffectiveScale(double effectiveScale)
+    {
+        if (Math.Abs(_effectiveScale - effectiveScale) < 0.01)
+        {
+            return;
+        }
+
+        _effectiveScale = effectiveScale;
+        RenderedScaleChanged?.Invoke(effectiveScale);
     }
 
     private static bool DrawLineFamily(
