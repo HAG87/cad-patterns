@@ -45,7 +45,6 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,10">
                         <TextBlock Text="Pattern library" FontSize="18" FontWeight="SemiBold" 
@@ -183,31 +182,49 @@
                             <TextBlock Text="File actions apply to every pattern in the selected .pat file."
                                        FontSize="10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="3,0,3,4"/>
                             <WrapPanel VerticalAlignment="Center">
-                                <TextBox x:Name="RenameBox" Width="150" Margin="3"
+                                <TextBox x:Name="RenameBox" Width="250" Margin="3"
                                          ToolTip="New file name (without .pat)"/>
-                                <Button Content="Rename file" Margin="3" Click="Rename_Click"/>
-                                <Button Content="Move file…" Margin="3" Click="Move_Click"/>
-                                <Button Content="Delete file(s)" Margin="3" Click="Delete_Click"
-                                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"/>
-                                <Separator Width="1" Margin="6,0"
-                                           Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-                                <Button Content="Unselect all" Margin="3" Click="UnselectAll_Click"/>
-                                
+                                <Button Margin="2" Click="Rename_Click" AutomationProperties.Name="Rename file"
+                                    ToolTip="Rename file" >
+                                    <TextBlock Text="&#xE70F;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                FontSize="14" VerticalAlignment="Center"/>
+                                </Button>
+                                <Button Margin="2" Click="Move_Click" AutomationProperties.Name="Move file"
+                                    ToolTip="Move file" >
+                                    <TextBlock Text="&#xE8DE;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                FontSize="14" VerticalAlignment="Center"/>
+                                </Button>
+                                <Separator Width="1" Margin="6,0" Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                                <Button Margin="2" Click="Delete_Click" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                        AutomationProperties.Name="Delete file(s)"
+                                        ToolTip="Delete file(s)" >
+                                        <TextBlock Text="&#xE74D;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                   FontSize="14" VerticalAlignment="Center"/>
+                                </Button>                               
+                                <Button Margin="2" Click="UnselectAll_Click" AutomationProperties.Name="Unselect all"
+                                        ToolTip="Unselect all">
+                                        <TextBlock Text="&#xE8E6;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                   FontSize="14" VerticalAlignment="Center"/>
+                                </Button>
+                                <Separator Width="1" Margin="6,0" Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+                                <Button Margin="2" Click="FindDuplicates_Click" AutomationProperties.Name="Find duplicates"
+                                        ToolTip="Find duplicates" >
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE721;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                   FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Duplicates" FontSize="12" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="DuplicateFilterButton" Margin="2" Click="DuplicateFilter_Click" IsEnabled="False"
+                                        ToolTip="Show duplicates only" >
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE71c;" FontFamily="{DynamicResource SymbolThemeFontFamily}"
+                                                   FontSize="14" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>                                
                             </WrapPanel>
                         </StackPanel>
-                    </Border>
-                    <Border Grid.Row="3" Margin="0,3,0,0" Padding="6"
-                            Background="{DynamicResource LayerFillColorDefaultBrush}"
-                            BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1"
-                            CornerRadius="5">
-                        <StackPanel>
-                            <WrapPanel VerticalAlignment="Center">
-                                <Button Content="Find duplicates" Margin="3" Click="FindDuplicates_Click"/>
-                                <Button x:Name="DuplicateFilterButton" Content="Show duplicates only"
-                                        Margin="3" Click="DuplicateFilter_Click" IsEnabled="False"/>
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
+                    </Border>                    
                 </Grid>
             </Border>
 

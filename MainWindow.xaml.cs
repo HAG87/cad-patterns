@@ -130,7 +130,7 @@ public partial class MainWindow : Window
     private void DuplicateFilter_Click(object sender, RoutedEventArgs e)
     {
         _showOnlyDuplicates = !_showOnlyDuplicates;
-        DuplicateFilterButton.Content = _showOnlyDuplicates ? "Show all patterns" : "Show duplicates only";
+        DuplicateFilterButton.ToolTip = _showOnlyDuplicates ? "Show all patterns" : "Show duplicates only";
         _entriesView.Refresh();
         StatusLabel.Text = _showOnlyDuplicates
             ? $"Showing {_entries.Count(entry => entry.IsDuplicate)} duplicate pattern cards."
@@ -489,7 +489,7 @@ public partial class MainWindow : Window
         }
 
         _showOnlyDuplicates = false;
-        DuplicateFilterButton.Content = "Show duplicates only";
+        DuplicateFilterButton.ToolTip = "Show duplicates only";
         DuplicateFilterButton.IsEnabled = false;
         _entriesView.Refresh();
     }
