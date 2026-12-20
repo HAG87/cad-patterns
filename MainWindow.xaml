@@ -140,7 +140,7 @@
                                                           ToolTip="Select this .pat file for deletion"
                                                           MouseLeftButtonUp="FileSelection_MouseLeftButtonUp"
                                                           Click="FileSelection_Click"/>
-                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding FileName}"
+                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding RelativePath}"
                                                            FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Grid.Row="2" Grid.ColumnSpan="2"

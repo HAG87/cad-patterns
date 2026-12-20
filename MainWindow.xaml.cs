@@ -109,7 +109,7 @@ public partial class MainWindow : Window
             {
                 var matchingFiles = group
                     .Where(other => !ReferenceEquals(other, entry))
-                    .Select(other => other.FileName)
+                    .Select(other => other.RelativePath)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
@@ -141,9 +141,9 @@ public partial class MainWindow : Window
 
         try
         {
-            var files = Directory.EnumerateFiles(_folderPath, "*", SearchOption.TopDirectoryOnly)
+            var files = Directory.EnumerateFiles(_folderPath, "*", SearchOption.AllDirectories)
                 .Where(path => string.Equals(Path.GetExtension(path), ".pat", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(path => Path.GetRelativePath(_folderPath, path), StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
             var refreshedFiles = new Dictionary<string, CachedPatFile>(StringComparer.OrdinalIgnoreCase);
@@ -163,6 +163,11 @@ public partial class MainWindow : Window
 
                 refreshedFiles.Add(file, cachedFile);
                 refreshedEntries.AddRange(cachedFile.Entries);
+            }
+
+            foreach (var entry in refreshedEntries)
+            {
+                entry.SetRelativePath(_folderPath);
             }
 
             SynchronizeEntries(refreshedEntries);
@@ -396,7 +401,7 @@ public partial class MainWindow : Window
             filesToDelete = [selectedFile];
         }
 
-        var fileList = string.Join(Environment.NewLine, filesToDelete.Select(Path.GetFileName));
+        var fileList = string.Join(Environment.NewLine, filesToDelete.Select(GetRelativePath));
         var answer = System.Windows.MessageBox.Show(this,
             $"Permanently delete {filesToDelete.Length} file{(filesToDelete.Length == 1 ? "" : "s")} and all pattern definitions in them?{Environment.NewLine}{Environment.NewLine}{fileList}",
             "Confirm delete", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
@@ -416,7 +421,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                failures.Add($"{Path.GetFileName(file)}: {ex.Message}");
+                failures.Add($"{GetRelativePath(file)}: {ex.Message}");
             }
         }
 
@@ -480,6 +485,11 @@ public partial class MainWindow : Window
             StringComparison.OrdinalIgnoreCase);
     }
 
+    private string GetRelativePath(string path)
+    {
+        return _folderPath is null ? Path.GetFileName(path) : Path.GetRelativePath(_folderPath, path);
+    }
+
     private sealed class PatternEntry : INotifyPropertyChanged
     {
         private bool _isCurrentSelected;
@@ -499,6 +509,7 @@ public partial class MainWindow : Window
             Error = error;
             Warning = warning;
             FileSelection = fileSelection;
+            RelativePath = Path.GetFileName(filePath);
         }
 
         public string FilePath { get; }
@@ -507,10 +518,22 @@ public partial class MainWindow : Window
         public string Error { get; }
         public string Warning { get; }
         public FileSelection FileSelection { get; }
-        public string FileName => Path.GetFileName(FilePath);
+        public string RelativePath { get; private set; }
         public string ToolTip => string.IsNullOrWhiteSpace(Pattern?.Description)
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
+
+        public void SetRelativePath(string folderPath)
+        {
+            var relativePath = Path.GetRelativePath(folderPath, FilePath);
+            if (RelativePath == relativePath)
+            {
+                return;
+            }
+
+            RelativePath = relativePath;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RelativePath)));
+        }
 
         public bool IsCurrentSelected
         {
