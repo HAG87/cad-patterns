@@ -18,7 +18,7 @@ Choose vector or bitmap thumbnails with the switch at the right side of the stat
 
 ## Build and run
 
-Requires the .NET 10 SDK and Windows Desktop runtime.
+Building from source requires the .NET 10 SDK. The published Release executable is self-contained and does not require the Windows Desktop runtime to be installed separately.
 The application follows the Windows light/dark setting with WPF's Fluent theme and is marked Per-Monitor V2 DPI-aware for sharp rendering when Windows display scaling is enabled.
 
 ```powershell
@@ -26,6 +26,16 @@ dotnet run --project HatchPatternViewer.csproj
 ```
 
 Debug builds open the included `samples` folder automatically. It is copied beside the executable so this also works when launching from the build output directory.
+
+## Publish for distribution
+
+Publish a self-contained, single-file Windows x64 executable (no installer or separate .NET runtime required):
+
+```powershell
+dotnet publish HatchPatternViewer.csproj -c Release
+```
+
+The executable is written to `bin\Release\net10.0-windows\win-x64\publish\HatchPatternViewer.exe`. Windows may extract native components to a temporary directory when the app starts. For ARM64, pass `-r win-arm64` to `dotnet publish`.
 
 ## Parser checks
 
