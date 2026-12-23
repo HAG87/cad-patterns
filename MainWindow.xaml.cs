@@ -423,11 +423,7 @@ public partial class MainWindow : Window
             filesToDelete = [selectedFile];
         }
 
-        var fileList = string.Join(Environment.NewLine, filesToDelete.Select(GetRelativePath));
-        var answer = System.Windows.MessageBox.Show(this,
-            $"Permanently delete {filesToDelete.Length} file{(filesToDelete.Length == 1 ? "" : "s")} and all pattern definitions in them?{Environment.NewLine}{Environment.NewLine}{fileList}",
-            "Confirm delete", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes)
+        if (!ConfirmDeleteFiles(filesToDelete))
         {
             return;
         }
@@ -456,6 +452,80 @@ public partial class MainWindow : Window
         }
 
         StatusLabel.Text = $"Deleted {deletedCount} file{(deletedCount == 1 ? "" : "s")}.";
+    }
+
+    private bool ConfirmDeleteFiles(IReadOnlyList<string> files)
+    {
+        var workArea = SystemParameters.WorkArea;
+        var width = Math.Min(560, workArea.Width * 0.9);
+        var height = Math.Min(460, workArea.Height * 0.9);
+        var dialog = new Window
+        {
+            Title = "Confirm delete",
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.CanResize,
+            ShowInTaskbar = false,
+            Width = width,
+            Height = height,
+            MinWidth = Math.Min(400, width),
+            MinHeight = Math.Min(300, height),
+            MaxWidth = workArea.Width * 0.9,
+            MaxHeight = workArea.Height * 0.9
+        };
+
+        var content = new Grid { Margin = new Thickness(16) };
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        content.Children.Add(new TextBlock
+        {
+            Text = $"Permanently delete {files.Count} file{(files.Count == 1 ? "" : "s")} and all pattern definitions in them?",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
+
+        var fileList = new System.Windows.Controls.ListBox
+        {
+            ItemsSource = files.Select(GetRelativePath).ToArray(),
+            Padding = new Thickness(4),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(fileList, ScrollBarVisibility.Auto);
+        ScrollViewer.SetHorizontalScrollBarVisibility(fileList, ScrollBarVisibility.Auto);
+        ScrollViewer.SetCanContentScroll(fileList, true);
+        VirtualizingPanel.SetIsVirtualizing(fileList, true);
+        VirtualizingPanel.SetVirtualizationMode(fileList, VirtualizationMode.Recycling);
+        Grid.SetRow(fileList, 1);
+        content.Children.Add(fileList);
+
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
+        var cancelButton = new System.Windows.Controls.Button
+        {
+            Content = "Cancel",
+            MinWidth = 84,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = true,
+            IsCancel = true
+        };
+        var deleteButton = new System.Windows.Controls.Button
+        {
+            Content = "Delete",
+            MinWidth = 84
+        };
+        deleteButton.Click += (_, _) => dialog.DialogResult = true;
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(deleteButton);
+        Grid.SetRow(buttons, 2);
+        content.Children.Add(buttons);
+        dialog.Content = content;
+
+        return dialog.ShowDialog() == true;
     }
 
     private bool TryGetSelectedFile(out string filePath)
