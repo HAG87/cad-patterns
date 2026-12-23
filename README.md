@@ -38,6 +38,10 @@ dotnet publish HatchPatternViewer.csproj -c Release
 
 The executable is written to `bin\Release\net10.0-windows\win-x64\publish\HatchPatternViewer.exe`. Windows may extract native components to a temporary directory when the app starts. For ARM64, pass `-r win-arm64` to `dotnet publish`.
 
+## GitHub releases
+
+Push a version tag such as `v1.0.0` to publish the Windows x64 build and create a GitHub Release. The workflow uploads the packaged publish output as an artifact, then attaches that artifact to the release.
+
 ## Parser checks
 
 Run the dependency-free focused checks with:
