@@ -458,7 +458,10 @@ public partial class MainWindow : Window
         {
             try
             {
-                File.Delete(file);
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                    file,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
                 deletedCount++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
