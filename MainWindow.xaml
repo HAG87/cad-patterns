@@ -131,6 +131,7 @@
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Grid.Row="0" Grid.Column="0"
                                                            Text="{Binding Name}" FontWeight="SemiBold"
@@ -149,6 +150,16 @@
                                                            Foreground="{DynamicResource SystemFillColorCautionBrush}" Margin="0,2,0,0"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <Border Grid.Row="3" Grid.ColumnSpan="2" Margin="0,3,0,0"
+                                                        Padding="4,2"
+                                                        Background="{DynamicResource LayerFillColorDefaultBrush}"
+                                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                        BorderThickness="1" CornerRadius="3"
+                                                        ToolTip="{Binding PerformanceToolTip}">
+                                                    <TextBlock Text="{Binding PerformanceLabel}" FontSize="9"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                                <Border Grid.Row="4" Grid.ColumnSpan="2" Margin="0,3,0,0"
                                                         Padding="4,2"
                                                         Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                                                         BorderBrush="{DynamicResource SystemFillColorCautionBrush}"

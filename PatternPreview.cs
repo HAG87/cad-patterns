@@ -59,10 +59,15 @@ public sealed class PatternPreview : FrameworkElement
 
     public event Action<double>? RenderedScaleChanged;
 
-    public static void Prerender(HatchPattern pattern, double width, double height, double scale)
+    internal static void Prerender(
+        HatchPattern pattern,
+        double width,
+        double height,
+        double scale,
+        Action<PatternPreviewResult>? completed = null)
     {
         var key = PatternPreviewCache.PreviewKey.Create(pattern, width, height, scale);
-        PatternPreviewCache.Start(key);
+        PatternPreviewCache.Start(key, completed);
     }
 
     protected override void OnRender(DrawingContext drawingContext)
@@ -123,7 +128,7 @@ public sealed class PatternPreview : FrameworkElement
         }
 
         _pendingKey = key;
-        PatternPreviewCache.Start(key, () => Dispatcher.BeginInvoke(new Action(() =>
+        PatternPreviewCache.Start(key, _ => Dispatcher.BeginInvoke(new Action(() =>
         {
             if (_pendingKey == key)
             {
@@ -174,11 +179,11 @@ public sealed class PatternPreview : FrameworkElement
         {
             return new PatternPreviewResult(null,
                 $"Pattern remains too dense at the maximum preview scale ({MaxPreviewScale:0} px/u).",
-                drawnSegments, scale);
+                drawnSegments, scale, 0);
         }
 
         group.Freeze();
-        return new PatternPreviewResult(group, null, drawnSegments, scale);
+        return new PatternPreviewResult(group, null, drawnSegments, scale, 0);
     }
 
     private void SetEffectiveScale(double effectiveScale)

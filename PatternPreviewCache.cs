@@ -1,8 +1,14 @@
+using System.Diagnostics;
 using System.Windows.Media;
 
 namespace HatchPatternViewer;
 
-internal sealed record PatternPreviewResult(DrawingGroup? Drawing, string? Error, int Weight, double EffectiveScale);
+internal sealed record PatternPreviewResult(
+    DrawingGroup? Drawing,
+    string? Error,
+    int Weight,
+    double EffectiveScale,
+    double RenderTimeMilliseconds);
 
 internal static class PatternPreviewCache
 {
@@ -14,7 +20,7 @@ internal static class PatternPreviewCache
     private static readonly Dictionary<PreviewKey, LinkedListNode<CacheEntry>> Cache = [];
     private static readonly LinkedList<CacheEntry> Recency = [];
     private static readonly Dictionary<PreviewKey, Task<PatternPreviewResult>> Pending = [];
-    private static readonly Dictionary<PreviewKey, List<Action>> Completions = [];
+    private static readonly Dictionary<PreviewKey, List<Action<PatternPreviewResult>>> Completions = [];
     private static int _cachedWeight;
 
     public static bool TryGet(PreviewKey key, out PatternPreviewResult result)
@@ -34,16 +40,18 @@ internal static class PatternPreviewCache
         }
     }
 
-    public static void Start(PreviewKey key, Action? completed = null)
+    public static void Start(PreviewKey key, Action<PatternPreviewResult>? completed = null)
     {
         Task<PatternPreviewResult>? task = null;
+        PatternPreviewResult? cachedResult = null;
         var alreadyCached = false;
         var startCompletion = false;
         lock (Gate)
         {
-            if (Cache.ContainsKey(key))
+            if (Cache.TryGetValue(key, out var cached))
             {
                 alreadyCached = true;
+                cachedResult = cached.Value.Result;
             }
             else
             {
@@ -64,7 +72,17 @@ internal static class PatternPreviewCache
                         await RenderSlots.WaitAsync().ConfigureAwait(false);
                         try
                         {
-                            return PatternPreview.CreateDrawing(key.Pattern, key.Width, key.Height, key.Scale);
+                            var timer = Stopwatch.StartNew();
+                            try
+                            {
+                                return PatternPreview.CreateDrawing(key.Pattern, key.Width, key.Height, key.Scale)
+                                    with { RenderTimeMilliseconds = timer.Elapsed.TotalMilliseconds };
+                            }
+                            catch (Exception ex)
+                            {
+                                return new PatternPreviewResult(null, ex.GetBaseException().Message, 0, key.Scale,
+                                    timer.Elapsed.TotalMilliseconds);
+                            }
                         }
                         finally
                         {
@@ -79,7 +97,10 @@ internal static class PatternPreviewCache
 
         if (alreadyCached)
         {
-            completed?.Invoke();
+            if (cachedResult is not null)
+            {
+                completed?.Invoke(cachedResult);
+            }
         }
         else if (task is not null && startCompletion)
         {
@@ -96,10 +117,10 @@ internal static class PatternPreviewCache
         }
         catch (Exception ex)
         {
-            result = new PatternPreviewResult(null, ex.GetBaseException().Message, 0, key.Scale);
+            result = new PatternPreviewResult(null, ex.GetBaseException().Message, 0, key.Scale, 0);
         }
 
-        Action[] listeners;
+        Action<PatternPreviewResult>[] listeners;
         lock (Gate)
         {
             Pending.Remove(key);
@@ -114,7 +135,7 @@ internal static class PatternPreviewCache
 
         foreach (var listener in listeners)
         {
-            listener();
+            listener(result);
         }
     }
 

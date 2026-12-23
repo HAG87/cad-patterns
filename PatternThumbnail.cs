@@ -57,9 +57,9 @@ public sealed class PatternThumbnail : FrameworkElement
     {
         var bitmapKey = PatternThumbnailCache.ThumbnailKey.Create(
             pattern, width, height, ThumbnailScale, resolution);
-        PatternPreviewCache.Start(bitmapKey.DrawingKey, () =>
+        PatternPreviewCache.Start(bitmapKey.DrawingKey, preview =>
         {
-            if (PatternPreviewCache.TryGet(bitmapKey.DrawingKey, out var preview) && preview.Drawing is not null)
+            if (preview.Drawing is not null)
             {
                 PatternThumbnailCache.Start(bitmapKey, preview.Drawing);
             }
@@ -137,7 +137,7 @@ public sealed class PatternThumbnail : FrameworkElement
         }
 
         _pendingKey = bitmapKey;
-        PatternPreviewCache.Start(bitmapKey.DrawingKey, () => Dispatcher.BeginInvoke(new Action(() =>
+        PatternPreviewCache.Start(bitmapKey.DrawingKey, _ => Dispatcher.BeginInvoke(new Action(() =>
         {
             if (_pendingKey == bitmapKey)
             {

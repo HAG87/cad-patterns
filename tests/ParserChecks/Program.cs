@@ -88,13 +88,32 @@ try
     Require(autoScaled.Error is null && autoScaled.EffectiveScale > 2
             && autoScaled.Drawing is { IsFrozen: true },
         "A dense preview should automatically increase scale until it can render.");
+    var overLimitPattern = new HatchPattern("OVER-LIMIT", "", [
+        new HatchLine(0, 0, 0, 0, 0.000001, [])
+    ]);
+    var overLimitPreview = PatternPreview.CreateDrawing(overLimitPattern, 172, 100, 8);
+    Require(overLimitPreview.Error is not null
+            && PatternPerformanceRating.GetLabel(overLimitPreview).StartsWith("E ·", StringComparison.Ordinal),
+        "Patterns stopped by preview safety limits should receive the highest workload grade.");
+
+    Require(PatternPerformanceRating.GradeForSegments(100) == 'A'
+            && PatternPerformanceRating.GradeForSegments(101) == 'B'
+            && PatternPerformanceRating.GradeForSegments(500) == 'B'
+            && PatternPerformanceRating.GradeForSegments(501) == 'C'
+            && PatternPerformanceRating.GradeForSegments(2_000) == 'C'
+            && PatternPerformanceRating.GradeForSegments(2_001) == 'D'
+            && PatternPerformanceRating.GradeForSegments(10_000) == 'D'
+            && PatternPerformanceRating.GradeForSegments(10_001) == 'E',
+        "Performance grades should use the documented segment-count bands.");
 
     var cacheKey = PatternPreviewCache.PreviewKey.Create(cachePattern, 120, 80, 8);
-    var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-    PatternPreviewCache.Start(cacheKey, () => rendered.TrySetResult());
-    await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    var rendered = new TaskCompletionSource<PatternPreviewResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+    PatternPreviewCache.Start(cacheKey, result => rendered.TrySetResult(result));
+    var renderResult = await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
     Require(PatternPreviewCache.TryGet(cacheKey, out var cached)
-            && cached.Drawing is { IsFrozen: true },
+            && cached.Drawing is { IsFrozen: true }
+            && renderResult.RenderTimeMilliseconds > 0
+            && ReferenceEquals(renderResult, cached),
         "Background prerender should cache a frozen drawing safe to share with the UI.");
     PatternPreviewCache.Start(cacheKey);
     Require(PatternPreviewCache.TryGet(cacheKey, out var reused)

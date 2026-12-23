@@ -232,12 +232,17 @@ public partial class MainWindow : Window
             var error = pattern.Lines.Count == 0 ? warning ?? "No usable hatch lines." : "";
             if (pattern.Lines.Count > 0)
             {
-                PatternPreview.Prerender(pattern, 172, 100, 8);
+                var entry = new PatternEntry(file, pattern.Name, pattern, error, warning ?? "", fileSelection);
+                entries.Add(entry);
+                PatternPreview.Prerender(pattern, 172, 100, 8, result =>
+                    Dispatcher.BeginInvoke(new Action(() => entry.SetPerformance(result))));
                 if (_previewSettings.UseBitmapThumbnails)
                 {
                     PatternThumbnail.Prerender(pattern, 172, 100, _previewSettings.BitmapResolution);
                 }
+                continue;
             }
+
             entries.Add(new PatternEntry(file, pattern.Name,
                 pattern.Lines.Count == 0 ? null : pattern, error, warning ?? "", fileSelection));
         }
@@ -516,6 +521,8 @@ public partial class MainWindow : Window
     {
         private bool _isCurrentSelected;
         private string _duplicateLabel = "";
+        private string _performanceLabel = "Evaluating…";
+        private string _performanceToolTip = "Measuring the standard card preview.";
 
         public PatternEntry(
             string filePath,
@@ -532,6 +539,11 @@ public partial class MainWindow : Window
             Warning = warning;
             FileSelection = fileSelection;
             RelativePath = Path.GetFileName(filePath);
+            if (pattern is null)
+            {
+                _performanceLabel = "— · Not rated";
+                _performanceToolTip = "A performance rating requires valid hatch lines.";
+            }
         }
 
         public string FilePath { get; }
@@ -541,9 +553,19 @@ public partial class MainWindow : Window
         public string Warning { get; }
         public FileSelection FileSelection { get; }
         public string RelativePath { get; private set; }
+        public string PerformanceLabel => _performanceLabel;
+        public string PerformanceToolTip => _performanceToolTip;
         public string ToolTip => string.IsNullOrWhiteSpace(Pattern?.Description)
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
+
+        public void SetPerformance(PatternPreviewResult result)
+        {
+            _performanceLabel = PatternPerformanceRating.GetLabel(result);
+            _performanceToolTip = PatternPerformanceRating.GetToolTip(result);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PerformanceLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PerformanceToolTip)));
+        }
 
         public void SetRelativePath(string folderPath)
         {
