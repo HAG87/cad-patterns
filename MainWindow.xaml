@@ -164,7 +164,9 @@
                                                         Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                                                         BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
                                                         BorderThickness="1" CornerRadius="3"
-                                                        ToolTip="{Binding DuplicateLabel}">
+                                                        Cursor="Hand"
+                                                        ToolTip="{Binding DuplicateToolTip}"
+                                                        MouseLeftButtonUp="DuplicateLabel_Click">
                                                     <Border.Style>
                                                         <Style TargetType="{x:Type Border}">
                                                             <Setter Property="Visibility" Value="Collapsed"/>

@@ -112,13 +112,17 @@ public partial class MainWindow : Window
         {
             foreach (var entry in group)
             {
-                var matchingFiles = group
+                var matchingEntries = group
                     .Where(other => !ReferenceEquals(other, entry))
+                    .ToArray();
+                var matchingFiles = matchingEntries
                     .Select(other => other.RelativePath)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
-                entry.DuplicateLabel = $"Duplicate in: {string.Join(", ", matchingFiles)}";
+                entry.SetDuplicateMatches(
+                    matchingEntries.Select(other => other.FileSelection).Distinct().ToArray(),
+                    $"Duplicate in: {string.Join(", ", matchingFiles)}");
             }
         }
 
@@ -135,6 +139,26 @@ public partial class MainWindow : Window
         StatusLabel.Text = _showOnlyDuplicates
             ? $"Showing {_entries.Count(entry => entry.IsDuplicate)} duplicate pattern cards."
             : $"Showing all {_entries.Count} pattern cards.";
+    }
+
+    private void DuplicateLabel_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PatternEntry entry })
+        {
+            foreach (var fileSelection in entry.DuplicateFileSelections)
+            {
+                fileSelection.IsSelected = true;
+            }
+
+            var selectedCount = _entries
+                .Where(item => item.FileSelection.IsSelected)
+                .Select(item => item.FilePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count();
+            StatusLabel.Text = $"Selected {selectedCount} file{(selectedCount == 1 ? "" : "s")} for deletion from duplicate matches.";
+        }
+
+        e.Handled = true;
     }
 
     private void RefreshLibrary()
@@ -560,7 +584,7 @@ public partial class MainWindow : Window
     {
         foreach (var entry in _entries)
         {
-            entry.DuplicateLabel = "";
+            entry.SetDuplicateMatches([], "");
         }
 
         _showOnlyDuplicates = false;
@@ -591,6 +615,7 @@ public partial class MainWindow : Window
     {
         private bool _isCurrentSelected;
         private string _duplicateLabel = "";
+        private IReadOnlyList<FileSelection> _duplicateFileSelections = [];
         private string _performanceLabel = "Evaluating…";
         private string _performanceToolTip = "Measuring the standard card preview.";
 
@@ -625,6 +650,8 @@ public partial class MainWindow : Window
         public string RelativePath { get; private set; }
         public string PerformanceLabel => _performanceLabel;
         public string PerformanceToolTip => _performanceToolTip;
+        public IReadOnlyList<FileSelection> DuplicateFileSelections => _duplicateFileSelections;
+        public string DuplicateToolTip => $"{DuplicateLabel}{Environment.NewLine}Click to select these duplicate file(s) for deletion.";
         public string ToolTip => string.IsNullOrWhiteSpace(Pattern?.Description)
             ? $"{Name}\n{FilePath}"
             : $"{Name}\n{Pattern.Description}\n{FilePath}";
@@ -667,17 +694,20 @@ public partial class MainWindow : Window
         public string DuplicateLabel
         {
             get => _duplicateLabel;
-            set
-            {
-                if (_duplicateLabel == value)
-                {
-                    return;
-                }
+        }
 
-                _duplicateLabel = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DuplicateLabel)));
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDuplicate)));
+        public void SetDuplicateMatches(IReadOnlyList<FileSelection> fileSelections, string label)
+        {
+            _duplicateFileSelections = fileSelections;
+            if (_duplicateLabel == label)
+            {
+                return;
             }
+
+            _duplicateLabel = label;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DuplicateLabel)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DuplicateToolTip)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsDuplicate)));
         }
 
         public bool IsDuplicate => _duplicateLabel.Length > 0;
